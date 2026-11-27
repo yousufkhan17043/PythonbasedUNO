@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNO Multiplayer — Data Structures Edition</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka for tactile UNO card typography & Inter for crisp UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <!-- Font Awesome for crisp action icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    :root {
+      --uno-red: #e11d48;
+      --uno-red-dark: #9f1239;
+      --uno-yellow: #facc15;
+      --uno-yellow-dark: #ca8a04;
+      --uno-green: #16a34a;
+      --uno-green-dark: #14532d;
+      --uno-blue: #2563eb;
+      --uno-blue-dark: #1e3a8a;
+      --uno-wild: #18181b;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 65%, #020617 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    .font-uno {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Subtle tabletop felt texture */
+    .felt-surface {
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0),
+        radial-gradient(circle at 50% 40%, rgba(16, 185, 129, 0.08), transparent 70%);
+      background-size: 24px 24px, 100% 100%;
+    }
+
+    /* UNO Card Styling */
+    .uno-card {
+      position: relative;
+      width: 96px;
+      height: 142px;
+      border-radius: 14px;
+      background: #ffffff;
+      padding: 6px;
+      box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, opacity 0.2s ease, filter 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 640px) {
+      .uno-card {
+        width: 112px;
+        height: 166px;
+        border-radius: 16px;
+        padding: 7px;
+      }
+    }
+
+    .uno-card-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Classic tilted white oval in the center of UNO cards */
+    .uno-card-oval {
+      position: absolute;
+      width: 84%;
+      height: 66%;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 50%;
+      transform: rotate(-24deg);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.15);
+    }
+
+    .uno-card-center {
+      position: relative;
+      z-index: 2;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      text-shadow: 2px 2px 0px rgba(0, 0, 0, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .uno-corner-tl {
+      position: absolute;
+      top: 5px;
+      left: 7px;
+      z-index: 3;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      font-size: 0.95rem;
+      line-height: 1;
+      color: #ffffff;
+      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .uno-corner-br {
+      position: absolute;
+      bottom: 5px;
+      right: 7px;
+      z-index: 3;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      font-size: 0.95rem;
+      line-height: 1;
+      color: #ffffff;
+      transform: rotate(180deg);
+      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Card Color Themes */
+    .card-Red .uno-card-inner {
+      background: linear-gradient(145deg, #f43f5e, #be123c);
+    }
+    .card-Red .uno-card-center {
+      color: #e11d48;
+    }
+
+    .card-Yellow .uno-card-inner {
+      background: linear-gradient(145deg, #fde047, #eab308);
+    }
+    .card-Yellow .uno-card-center {
+      color: #ca8a04;
+    }
+    .card-Yellow .uno-corner-tl,
+    .card-Yellow .uno-corner-br {
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    }
+
+    .card-Green .uno-card-inner {
+      background: linear-gradient(145deg, #22c55e, #15803d);
+    }
+    .card-Green .uno-card-center {
+      color: #16a34a;
+    }
+
+    .card-Blue .uno-card-inner {
+      background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+    }
+    .card-Blue .uno-card-center {
+      color: #2563eb;
+    }
+
+    .card-Wild .uno-card-inner {
+      background: linear-gradient(145deg, #27272a, #09090b);
+    }
+
+    /* Four-quadrant Wild emblem */
+    .wild-quadrants {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      transform: rotate(-15deg);
+      border: 3px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Playable vs Unplayable states in player hand */
+    .hand-card.playable {
+      cursor: pointer;
+      box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.85), 0 12px 24px -4px rgba(0, 0, 0, 0.65);
+    }
+
+    .hand-card.playable:hover {
+      transform: translateY(-18px) scale(1.06);
+      box-shadow: 0 0 0 4px #fde047, 0 22px 32px -6px rgba(250, 204, 21, 0.45);
+      z-index: 30;
+    }
+
+    .hand-card.playable:active {
+      transform: translateY(-10px) scale(1.02);
+    }
+
+    .hand-card.unplayable {
+      opacity: 0.48;
+      filter: grayscale(35%) brightness(0.82);
+      cursor: not-allowed;
+    }
+
+    /* Draw Deck Back Design */
+    .uno-back-inner {
+      background: linear-gradient(145deg, #18181b, #09090b);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .uno-back-oval {
+      width: 82%;
+      height: 62%;
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      border-radius: 50%;
+      transform: rotate(-24deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid #facc15;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Animations */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.86) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .animate-pop-in {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .animate-uno-badge {
+      animation: pulseGlow 1.1s infinite ease-in-out;
+    }
+
+    /* Custom Scrollbar for Hand and Inspector */
+    ::-webkit-scrollbar {
+      height: 8px;
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+  </style>
+</head>
+<body class="felt-surface flex flex-col justify-between">
+
+  <!-- =====================================================================
+       TOP NAVIGATION / HEADER BAR
+       ===================================================================== -->
+  <header class="w-full bg-slate-950/80 backdrop-blur-md border-b border-slate-800/80 px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 z-40 sticky top-0">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 via-amber-400 to-blue-600 p-0.5 shadow-lg">
+        <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+          <span class="font-uno font-bold text-sm tracking-tight bg-gradient-to-r from-rose-400 via-yellow-300 to-emerald-400 bg-clip-text text-transparent">UNO</span>
+        </div>
+      </div>
+      <div>
+        <h1 class="font-uno text-base sm:text-lg font-bold tracking-wide text-white leading-none">UNO <span class="text-amber-400">TABLETOP</span></h1>
+        <p class="text-[11px] text-slate-400 hidden sm:block">Circular Queue • Stack • Array Engine</p>
+      </div>
+    </div>
+
+    <!-- Header Controls (Only active/relevant during gameplay or general settings) -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- Sound Toggle -->
+      <button id="btn-sound-toggle" onclick="toggleSound()" title="Toggle Sound Effects"
+        class="px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+        <i id="icon-sound" class="fa-solid fa-volume-high text-emerald-400"></i>
+        <span class="hidden md:inline">Sound</span>
+      </button>
+
+      <!-- Pass-and-Play Privacy Toggle -->
+      <button id="btn-privacy-toggle" onclick="togglePrivacyMode()" title="Toggle Pass-Device Privacy Screen between turns"
+        class="px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+        <i id="icon-privacy" class="fa-solid fa-shield-halved text-amber-400"></i>
+        <span id="label-privacy">Pass Screen: ON</span>
+      </button>
+
+      <!-- Data Structures & Complexity Inspector Drawer Trigger -->
+      <button id="btn-ds-inspector" onclick="toggleDSDrawer()"
+        class="px-3 py-1.5 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/40 text-xs font-semibold text-white flex items-center gap-1.5 shadow-md shadow-indigo-950/50 transition">
+        <i class="fa-solid fa-diagram-project"></i>
+        <span>Data Structures</span>
+      </button>
+
+      <!-- Restart / New Setup Button -->
+      <button id="btn-new-game-header" onclick="confirmResetToSetup()" class="hidden px-2.5 py-1.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-700/50 text-xs font-medium text-rose-200 flex items-center gap-1.5 transition">
+        <i class="fa-solid fa-rotate-left"></i>
+        <span class="hidden sm:inline">New Game</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       MAIN APPLICATION CONTAINER
+       ===================================================================== -->
+  <main class="flex-1 flex flex-col w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 relative">
+
+    <!-- -------------------------------------------------------------------
+         VIEW 1: SETUP SCREEN (2 to 6 Players)
+         ------------------------------------------------------------------- -->
+    <section id="view-setup" class="my-auto w-full max-w-xl mx-auto animate-pop-in">
+      <div class="bg-slate-900/90 backdrop-blur-xl border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl">
+        <!-- Hero Emblem -->
+        <div class="text-center mb-6">
+          <div class="inline-flex items-center justify-center px-5 py-2 rounded-2xl bg-gradient-to-r from-rose-600 via-amber-500 to-blue-600 shadow-lg mb-3 transform -rotate-2">
+            <span class="font-uno text-3xl sm:text-4xl font-bold text-white tracking-wider drop-shadow">UNO!</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-bold text-white">Multiplayer Tabletop Setup</h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-1">2 to 6 players share one screen • Faithful to <code class="text-amber-300 font-mono-code">uno_game.py</code></p>
+        </div>
+
+        <!-- Step 1: Select Player Count (2-6) -->
+        <div class="mb-6">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+            1. Number of Players (2–6)
+          </label>
+          <div class="grid grid-cols-5 gap-2" id="player-count-selector">
+            <button type="button" onclick="setPlayerCount(2)" data-count="2" class="count-btn py-2.5 rounded-xl font-uno text-lg font-bold border transition">2</button>
+            <button type="button" onclick="setPlayerCount(3)" data-count="3" class="count-btn py-2.5 rounded-xl font-uno text-lg font-bold border transition">3</button>
+            <button type="button" onclick="setPlayerCount(4)" data-count="4" class="count-btn py-2.5 rounded-xl font-uno text-lg font-bold border transition">4</button>
+            <button type="button" onclick="setPlayerCount(5)" data-count="5" class="count-btn py-2.5 rounded-xl font-uno text-lg font-bold border transition">5</button>
+            <button type="button" onclick="setPlayerCount(6)" data-count="6" class="count-btn py-2.5 rounded-xl font-uno text-lg font-bold border transition">6</button>
+          </div>
+        </div>
+
+        <!-- Step 2: Enter Player Names -->
+        <div class="mb-6">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+            2. Player Names (Circular Queue Order)
+          </label>
+          <div id="player-inputs-container" class="space-y-2.5">
+            <!-- Dynamically populated 2-6 inputs -->
+          </div>
+        </div>
+
+        <!-- Pass-and-Play Option Note -->
+        <div class="mb-6 p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700/70 flex items-center justify-between gap-3">
+          <div class="flex items-start gap-2.5">
+            <i class="fa-solid fa-user-secret text-amber-400 mt-0.5"></i>
+            <div>
+              <p class="text-xs font-semibold text-slate-200">Pass-Device Privacy Screen</p>
+              <p class="text-[11px] text-slate-400">Hides cards between turns when passing the device.</p>
+            </div>
+          </div>
+          <input type="checkbox" id="setup-privacy-checkbox" checked onchange="syncPrivacyFromCheckbox(this.checked)"
+            class="w-5 h-5 rounded accent-amber-400 cursor-pointer" />
+        </div>
+
+        <!-- Start Button -->
+        <button onclick="startGame()"
+          class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-uno text-xl font-bold tracking-wide shadow-lg shadow-emerald-950/60 transform active:scale-[0.99] transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-play"></i>
+          <span>DEAL CARDS & START GAME</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- -------------------------------------------------------------------
+         VIEW 2: ACTIVE GAME BOARD
+         ------------------------------------------------------------------- -->
+    <section id="view-game" class="hidden flex-1 flex flex-col justify-between gap-3 sm:gap-4">
+
+      <!-- TOP: Opponents & Circular Queue Direction Bar -->
+      <div class="bg-slate-900/75 backdrop-blur-md border border-slate-800 rounded-2xl p-3 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 pb-2 border-b border-slate-800/80">
+          <div class="flex items-center gap-2">
+            <span id="direction-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-semibold">
+              <i id="direction-icon" class="fa-solid fa-rotate-right"></i>
+              <span id="direction-text">Clockwise (+1)</span>
+            </span>
+            <span class="text-xs text-slate-400 hidden sm:inline">Turn #<strong id="stat-turn-badge" class="text-slate-200">1</strong></span>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs">
+            <span class="text-slate-400">Up Next:</span>
+            <span id="next-player-badge" class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 font-semibold text-amber-300">Player 2</span>
+          </div>
+        </div>
+
+        <!-- Opponents Cards Strip -->
+        <div id="opponents-container" class="flex items-center gap-2.5 overflow-x-auto pb-1">
+          <!-- Opponent pills rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- MIDDLE: Tabletop Center (Draw Deck, Active Color, Discard Stack, Action Log) -->
+      <div class="flex-1 flex flex-col items-center justify-center my-1">
+        <!-- Live Event Banner -->
+        <div id="event-banner" class="w-full max-w-2xl mb-4 px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/80 shadow-md flex items-center justify-center gap-2.5 text-center transition-all">
+          <i id="event-icon" class="fa-solid fa-circle-info text-amber-400"></i>
+          <p id="event-message" class="text-xs sm:text-sm font-medium text-slate-100">Welcome to UNO! Match the color or value.</p>
+        </div>
+
+        <!-- Piles & Active Color Arena -->
+        <div class="flex flex-wrap items-center justify-center gap-6 sm:gap-10 my-1">
+
+          <!-- DRAW PILE (Deck Array) -->
+          <div class="flex flex-col items-center gap-2">
+            <button id="btn-draw-pile" onclick="handleDrawCardAction()"
+              class="group relative focus:outline-none transform hover:-translate-y-1.5 active:translate-y-0 transition"
+              title="Click to draw a card from the deck">
+              <!-- Stacked card depth effect -->
+              <div class="absolute -bottom-1.5 -right-1.5 w-full h-full rounded-2xl bg-slate-800 border border-slate-700"></div>
+              <div class="uno-card relative z-10 group-hover:ring-4 group-hover:ring-amber-400/70">
+                <div class="uno-card-inner uno-back-inner">
+                  <div class="uno-back-oval">
+                    <span class="font-uno text-xl sm:text-2xl font-bold text-amber-300 tracking-wider drop-shadow">UNO</span>
+                  </div>
+                </div>
+              </div>
+              <!-- Remaining Count Pill -->
+              <span id="deck-count-badge" class="absolute -top-2.5 -right-2.5 z-20 px-2.5 py-0.5 rounded-full bg-slate-950 border border-slate-600 text-xs font-bold text-amber-300 shadow">
+                80
+              </span>
+            </button>
+            <span class="text-xs font-semibold text-slate-300 tracking-wide">DRAW PILE</span>
+          </div>
+
+          <!-- ACTIVE COLOR INDICATOR RING -->
+          <div class="flex flex-col items-center justify-center gap-2 px-3">
+            <div id="active-color-orb" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-white/80 shadow-2xl flex flex-col items-center justify-center transition-all duration-300 bg-rose-600">
+              <span class="text-[10px] uppercase tracking-widest font-bold text-white/85">Color</span>
+              <span id="active-color-label" class="font-uno text-sm sm:text-base font-bold text-white drop-shadow">Red</span>
+            </div>
+            <span class="text-[11px] font-medium text-slate-400">Active Match</span>
+          </div>
+
+          <!-- DISCARD PILE (Stack) -->
+          <div class="flex flex-col items-center gap-2">
+            <div class="relative">
+              <!-- Subtle underneath card shadow -->
+              <div class="absolute -bottom-1.5 -left-1.5 w-full h-full rounded-2xl bg-slate-800/90 border border-slate-700 transform -rotate-3"></div>
+              <div id="discard-top-slot" class="relative z-10">
+                <!-- Top card rendered dynamically -->
+              </div>
+              <span id="discard-count-badge" class="absolute -top-2.5 -right-2.5 z-20 px-2 py-0.5 rounded-full bg-slate-950 border border-slate-700 text-[11px] font-mono-code text-slate-300 shadow" title="Discard Stack Size">
+                1
+              </span>
+            </div>
+            <span class="text-xs font-semibold text-slate-300 tracking-wide">DISCARD PILE</span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- BOTTOM: Active Player Hand & Controls -->
+      <div class="bg-slate-900/90 backdrop-blur-xl border border-slate-700/80 rounded-3xl p-3.5 sm:p-5 shadow-2xl">
+        <!-- Hand Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 font-uno font-bold text-lg flex items-center justify-center shadow">
+              <i class="fa-solid fa-user"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 id="current-player-name" class="font-uno text-lg sm:text-xl font-bold text-white">Player 1's Turn</h3>
+                <span id="current-player-uno-tag" class="hidden px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-uno text-xs font-bold tracking-wider animate-uno-badge shadow">
+                  UNO! 1 CARD LEFT
+                </span>
+              </div>
+              <p id="hand-helper-text" class="text-xs text-slate-400">Click a highlighted card to play it, or draw from the deck.</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="hand-count-pill" class="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300">
+              7 Cards
+            </span>
+            <button id="btn-draw-secondary" onclick="handleDrawCardAction()"
+              class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-bold text-xs sm:text-sm shadow transition flex items-center gap-1.5">
+              <i class="fa-solid fa-plus"></i>
+              <span>Draw Card</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Non-Blocking Floating Wild Color Picker HUD (Leaves player hand 100% visible below) -->
+        <div id="wild-color-hud" class="hidden mb-3 p-3 sm:p-4 rounded-2xl bg-slate-950/95 border-2 border-amber-400/80 shadow-xl animate-pop-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 via-amber-400 to-blue-600 flex items-center justify-center text-white shadow shrink-0">
+                <i class="fa-solid fa-palette text-sm"></i>
+              </div>
+              <div>
+                <h4 class="font-uno text-base sm:text-lg font-bold text-white leading-tight">Choose Active Color</h4>
+                <p class="text-[11px] text-slate-300">Inspect your hand below and pick the new color to match:</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2 sm:w-auto w-full">
+              <button onclick="selectWildColor('Red')"
+                class="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-rose-500 to-rose-700 hover:from-rose-400 hover:to-rose-600 text-white font-uno text-sm sm:text-base font-bold shadow-md transform hover:scale-105 active:scale-95 transition border border-white/25">
+                Red
+              </button>
+              <button onclick="selectWildColor('Yellow')"
+                class="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-yellow-300 to-amber-500 hover:from-yellow-200 hover:to-amber-400 text-slate-950 font-uno text-sm sm:text-base font-bold shadow-md transform hover:scale-105 active:scale-95 transition border border-white/30">
+                Yellow
+              </button>
+              <button onclick="selectWildColor('Green')"
+                class="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-emerald-500 to-green-700 hover:from-emerald-400 hover:to-green-600 text-white font-uno text-sm sm:text-base font-bold shadow-md transform hover:scale-105 active:scale-95 transition border border-white/25">
+                Green
+              </button>
+              <button onclick="selectWildColor('Blue')"
+                class="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-700 hover:from-blue-400 hover:to-indigo-600 text-white font-uno text-sm sm:text-base font-bold shadow-md transform hover:scale-105 active:scale-95 transition border border-white/25">
+                Blue
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scrollable Hand Container -->
+        <div id="player-hand-container" class="flex items-center gap-2.5 sm:gap-3 overflow-x-auto pt-4 pb-2 px-1 min-h-[175px] sm:min-h-[195px] transition-opacity">
+          <!-- Active player's UNO cards rendered here -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- -------------------------------------------------------------------
+         VIEW 3: VICTORY & GAME STATISTICS SCREEN
+         ------------------------------------------------------------------- -->
+    <section id="view-victory" class="hidden my-auto w-full max-w-lg mx-auto animate-pop-in">
+      <div class="bg-slate-900/95 backdrop-blur-xl border-2 border-amber-400/60 rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
+        <div class="w-20 h-20 mx-auto mb-4 rounded-3xl bg-gradient-to-br from-amber-300 via-yellow-500 to-amber-600 flex items-center justify-center shadow-xl transform rotate-3">
+          <i class="fa-solid fa-trophy text-4xl text-slate-950"></i>
+        </div>
+
+        <p class="text-xs font-bold uppercase tracking-widest text-amber-400 mb-1">Game Over • Champion</p>
+        <h2 id="winner-name-display" class="font-uno text-3xl sm:text-4xl font-bold text-white mb-2">Player 1 WINS!</h2>
+        <p class="text-sm text-slate-400 mb-6">Emptied their hand first! Here are the match statistics:</p>
+
+        <!-- Exact Stats tracked in uno_game.py -->
+        <div class="grid grid-cols-3 gap-3 mb-6">
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5">
+            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Total Turns</p>
+            <p id="final-stat-turns" class="font-uno text-2xl sm:text-3xl font-bold text-white mt-1">0</p>
+          </div>
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5">
+            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Cards Played</p>
+            <p id="final-stat-played" class="font-uno text-2xl sm:text-3xl font-bold text-emerald-400 mt-1">0</p>
+          </div>
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5">
+            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Cards Drawn</p>
+            <p id="final-stat-drawn" class="font-uno text-2xl sm:text-3xl font-bold text-amber-400 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button onclick="rematchSamePlayers()"
+            class="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-uno text-lg font-bold shadow-lg transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-rotate-right"></i>
+            <span>Play Again</span>
+          </button>
+          <button onclick="resetToSetup()"
+            class="py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold text-sm transition">
+            Change Players
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =====================================================================
+       MODAL 1: PASS-AND-PLAY PRIVACY OVERLAY
+       Matches: input("Pass the device to " + player.name + " and press Enter...")
+       ===================================================================== -->
+  <div id="modal-pass-device" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-8 text-center shadow-2xl animate-pop-in">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 text-2xl">
+        <i class="fa-solid fa-mobile-screen-button"></i>
+      </div>
+      <p class="text-xs font-bold uppercase tracking-widest text-slate-400 mb-1">Next Turn • Privacy Shield</p>
+      <h2 class="text-xl sm:text-2xl font-bold text-white mb-2">Pass the device to</h2>
+      <p id="pass-target-name" class="font-uno text-3xl sm:text-4xl font-bold text-amber-400 mb-4">Player 2</p>
+
+      <div id="pass-summary-box" class="mb-6 p-3 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-xs text-slate-300">
+        Last action: Game started!
+      </div>
+
+      <button onclick="revealCurrentPlayerTurn()"
+        class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-uno text-xl font-bold shadow-lg transition flex items-center justify-center gap-2">
+        <i class="fa-solid fa-eye"></i>
+        <span>I'm Ready — Show My Cards</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: DRAW & PLAY PROMPT
+       Matches: "You drew: [card]. You can play it! Play it now? (y/n)"
+       ===================================================================== -->
+  <div id="modal-draw-play" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-6 text-center shadow-2xl animate-pop-in">
+      <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold mb-2">
+        Playable Card Drawn!
+      </span>
+      <h3 class="font-uno text-2xl font-bold text-white mb-1">Play It Now?</h3>
+      <p id="drawn-card-label" class="text-xs text-slate-400 mb-4">You drew Red 7</p>
+
+      <div id="drawn-card-preview" class="flex justify-center mb-5">
+        <!-- Rendered card preview -->
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="resolveDrawnPlayChoice(true)"
+          class="py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-uno text-lg font-bold shadow transition">
+          Yes, Play It!
+        </button>
+        <button onclick="resolveDrawnPlayChoice(false)"
+          class="py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold text-sm transition">
+          Keep Card
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 4: CUSTOM CONFIRM RESET DIALOG (No native confirm() used)
+       ===================================================================== -->
+  <div id="modal-confirm-reset" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-6 text-center shadow-2xl animate-pop-in">
+      <h3 class="font-uno text-xl font-bold text-white mb-2">Abandon Current Match?</h3>
+      <p class="text-xs text-slate-400 mb-5">Current hands and statistics will be reset and you will return to player setup.</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="closeConfirmReset()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold">Cancel</button>
+        <button onclick="resetToSetup()" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold">End Match</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       SLIDE-OVER DRAWER: DATA STRUCTURES & BIG-O COMPLEXITY INSPECTOR
+       Matches Part 2 (Stack), Part 3 (CircularQueue), Part 5 (Deck Array), Part 9 (Complexity)
+       ===================================================================== -->
+  <aside id="ds-drawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-slate-950/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-code text-indigo-400"></i>
+        <h2 class="font-uno text-lg font-bold text-white">Live Data Structures</h2>
+      </div>
+      <button onclick="toggleDSDrawer()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 space-y-5 text-xs">
+
+      <!-- 1. Circular Queue Visualizer -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-bold text-indigo-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-arrows-spin"></i>
+            <span>1. CircularQueue (Player Turns)</span>
+          </h3>
+          <span class="font-mono-code text-[11px] px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800">O(1)</span>
+        </div>
+        <p class="text-slate-400 text-[11px] mb-3 font-mono-code">
+          next = (current + direction) % size
+        </p>
+        <div id="ds-queue-visual" class="space-y-1.5">
+          <p class="text-slate-500 italic">Start a game to inspect live Circular Queue pointers.</p>
+        </div>
+      </div>
+
+      <!-- 2. Discard Stack Visualizer -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-bold text-amber-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-layer-group"></i>
+            <span>2. Stack (Discard Pile — LIFO)</span>
+          </h3>
+          <span class="font-mono-code text-[11px] px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">push/peek O(1)</span>
+        </div>
+        <div id="ds-stack-visual" class="space-y-1 max-h-40 overflow-y-auto">
+          <p class="text-slate-500 italic">No cards pushed to discard stack yet.</p>
+        </div>
+      </div>
+
+      <!-- 3. Deck Array State -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-bold text-emerald-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-database"></i>
+            <span>3. Array / List (Draw Deck)</span>
+          </h3>
+          <span class="font-mono-code text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">pop() O(1)</span>
+        </div>
+        <div id="ds-deck-visual" class="text-slate-300 font-mono-code text-[11px]">
+          Standard 108-card array ready.
+        </div>
+      </div>
+
+      <!-- 4. Part 9 Big-O Complexity Reference Table -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+        <h3 class="font-bold text-slate-200 mb-2.5 flex items-center gap-1.5">
+          <i class="fa-solid fa-gauge-high text-rose-400"></i>
+          <span>Part 9: Complexity Analysis</span>
+        </h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-[11px]">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400">
+                <th class="py-1.5 pr-2">Operation</th>
+                <th class="py-1.5 pr-2">Structure</th>
+                <th class="py-1.5 text-right">Time</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70 font-mono-code">
+              <tr>
+                <td class="py-1.5 pr-2 font-sans text-slate-300">Move to next turn</td>
+                <td class="py-1.5 pr-2 text-indigo-300">Circular Queue</td>
+                <td class="py-1.5 text-right text-emerald-400">O(1)</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 pr-2 font-sans text-slate-300">Skip a player</td>
+                <td class="py-1.5 pr-2 text-indigo-300">Circular Queue</td>
+                <td class="py-1.5 text-right text-emerald-400">O(1)</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 pr-2 font-sans text-slate-300">Access current player</td>
+                <td class="py-1.5 pr-2 text-indigo-300">Circular Queue</td>
+                <td class="py-1.5 text-right text-emerald-400">O(1)</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 pr-2 font-sans text-slate-300">Play a card (push)</td>
+                <td class="py-1.5 pr-2 text-amber-300">Stack</td>
+                <td class="py-1.5 text-right text-emerald-400">O(1)</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 pr-2 font-sans text-slate-300">View top card (peek)</td>
+                <td class="py-1.5 pr-2 text-amber-300">Stack</td>
+                <td class="py-1.5 text-right text-emerald-400">O(1)</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 pr-2 font-sans text-slate-300">Draw card from deck</td>
+                <td class="py-1.5 pr-2 text-emerald-300">Array (list)</td>
+                <td class="py-1.5 text-right text-emerald-400">O(1)</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 pr-2 font-sans text-slate-300">Find playable cards</td>
+                <td class="py-1.5 pr-2 text-slate-400">Array scan</td>
+                <td class="py-1.5 text-right text-amber-400">O(n)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- =====================================================================
+       JAVASCRIPT: FAITHFUL PORT OF uno_game.py + INTERACTIVE UI CONTROLLER
+       ===================================================================== -->
+  <script>
+    // ===================================================================
+    //  CONSTANTS & DATA STRUCTURES (Exact port of uno_game.py Parts 1-6)
+    // ===================================================================
+    const COLORS = ["Red", "Yellow", "Green", "Blue"];
+
+    // PART 1: THE CARD
+    class Card {
+      constructor(color, value) {
+        this.color = color; // "Red", "Yellow", "Green", "Blue", or "Wild"
+        this.value = value; // "0"-"9", "Skip", "Reverse", "Draw Two", "Wild", "Wild Draw Four"
+      }
+
+      isWild() {
+        return this.color === "Wild";
+      }
+
+      toString() {
+        if (this.isWild()) {
+          return this.value;
+        }
+        return `${this.color} ${this.value}`;
+      }
+    }
+
+    // PART 2: THE STACK (used for the DISCARD PILE - LIFO)
+    class Stack {
+      constructor() {
+        this.items = [];
+      }
+
+      push(card) {
+        this.items.push(card);
+      }
+
+      pop() {
+        return this.items.pop();
+      }
+
+      peek() {
+        return this.items[this.items.length - 1];
+      }
+
+      size() {
+        return this.items.length;
+      }
+    }
+
+    // PART 3: THE CIRCULAR QUEUE (used for PLAYER TURNS)
+    class CircularQueue {
+      constructor() {
+        this.players = [];
+        this.current = 0;
+        this.direction = 1; // 1 = clockwise, -1 = counter-clockwise
+      }
+
+      addPlayer(player) {
+        this.players.push(player);
+      }
+
+      size() {
+        return this.players.length;
+      }
+
+      getCurrent() {
+        return this.players[this.current];
+      }
+
+      peekNext() {
+        const nextPosition = ((this.current + this.direction) % this.players.length + this.players.length) % this.players.length;
+        return this.players[nextPosition];
+      }
+
+      moveNext() {
+        this.current = ((this.current + this.direction) % this.players.length + this.players.length) % this.players.length;
+      }
+
+      skip() {
+        this.moveNext();
+      }
+
+      reverse() {
+        this.direction = -this.direction;
+      }
+    }
+
+    // PART 4: THE PLAYER
+    class Player {
+      constructor(name) {
+        this.name = name;
+        this.hand = [];
+      }
+    }
+
+    // PART 5: THE DECK
+    function createDeck() {
+      const deck = [];
+      for (const color of COLORS) {
+        deck.push(new Card(color, "0")); // one "0" per color
+        for (let number = 1; number <= 9; number++) {
+          deck.push(new Card(color, String(number)));
+          deck.push(new Card(color, String(number)));
+        }
+        for (const action of ["Skip", "Reverse", "Draw Two"]) {
+          deck.push(new Card(color, action));
+          deck.push(new Card(color, action));
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        deck.push(new Card("Wild", "Wild"));
+        deck.push(new Card("Wild", "Wild Draw Four"));
+      }
+      return deck;
+    }
+
+    function shuffleArray(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+    }
+
+    // PART 6: CARD VALIDATION
+    function canPlay(card, topCard, activeColor) {
+      if (card.isWild()) {
+        return true;
+      }
+      if (card.color === activeColor) {
+        return true;
+      }
+      if (card.value === topCard.value) {
+        return true;
+      }
+      return false;
+    }
+
+    // ===================================================================
+    //  WEB AUDIO SYNTHESIZER (Tactile card & action sound effects)
+    // ===================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.08, delay = 0) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + duration);
+      } catch (e) {
+        // Ignore audio block if browser restricts autoplay
+      }
+    }
+
+    const sfx = {
+      playCard: () => { playTone(520, 'triangle', 0.09, 0.1); playTone(680, 'sine', 0.12, 0.07, 0.04); },
+      drawCard: () => { playTone(340, 'sine', 0.08, 0.08); },
+      special:  () => { playTone(440, 'triangle', 0.12, 0.1); playTone(587, 'triangle', 0.14, 0.1, 0.08); },
+      uno:      () => { playTone(587, 'square', 0.12, 0.07); playTone(784, 'square', 0.14, 0.07, 0.1); playTone(1046, 'square', 0.25, 0.08, 0.2); },
+      win:      () => { [523, 659, 784, 1046].forEach((f, idx) => playTone(f, 'triangle', 0.22, 0.1, idx * 0.11)); }
+    };
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const icon = document.getElementById('icon-sound');
+      icon.className = soundEnabled
+        ? 'fa-solid fa-volume-high text-emerald-400'
+        : 'fa-solid fa-volume-xmark text-slate-500';
+    }
+
+    // ===================================================================
+    //  GAME STATE & CONTROLLER
+    // ===================================================================
+    let setupPlayerCount = 2;
+    let savedPlayerNames = ["Player 1", "Player 2", "Player 3", "Player 4", "Player 5", "Player 6"];
+    let privacyMode = true;
+
+    const game = {
+      active: false,
+      queue: null,
+      deck: [],
+      discardPile: null,
+      activeColor: "Red",
+      totalTurns: 0,
+      totalCardsPlayed: 0,
+      totalCardsDrawn: 0,
+      winner: null,
+      pendingWildCard: null,
+      pendingDrawnCard: null,
+      lastEventSummary: "Game started!"
+    };
+
+    // Initialize Setup Screen Inputs on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      setPlayerCount(2);
+    });
+
+    function setPlayerCount(count) {
+      // Save any typed names before re-rendering inputs
+      const existingInputs = document.querySelectorAll('.player-name-input');
+      existingInputs.forEach((inp, idx) => {
+        if (inp.value.trim() !== "") {
+          savedPlayerNames[idx] = inp.value.trim();
+        }
+      });
+
+      setupPlayerCount = count;
+
+      // Update count buttons
+      document.querySelectorAll('.count-btn').forEach(btn => {
+        const c = Number(btn.dataset.count);
+        if (c === count) {
+          btn.className = "count-btn py-2.5 rounded-xl font-uno text-lg font-bold border bg-amber-400 text-slate-950 border-amber-300 shadow-md transition";
+        } else {
+          btn.className = "count-btn py-2.5 rounded-xl font-uno text-lg font-bold border bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700 transition";
+        }
+      });
+
+      // Render name input fields
+      const container = document.getElementById('player-inputs-container');
+      container.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        const defaultPlaceholder = `Player ${i + 1}`;
+        const val = savedPlayerNames[i] && savedPlayerNames[i] !== defaultPlaceholder ? savedPlayerNames[i] : '';
+        const row = document.createElement('div');
+        row.className = "flex items-center gap-2.5";
+        row.innerHTML = `
+          <span class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center font-uno text-sm font-bold text-amber-400 shrink-0">
+            ${i + 1}
+          </span>
+          <input type="text" maxlength="18" placeholder="${defaultPlaceholder}" value="${escapeHtml(val)}"
+            class="player-name-input w-full px-3.5 py-2 rounded-xl bg-slate-800/90 border border-slate-700 focus:border-amber-400 focus:outline-none text-sm text-white placeholder-slate-500 transition" />
+        `;
+        container.appendChild(row);
+      }
+    }
+
+    function syncPrivacyFromCheckbox(checked) {
+      privacyMode = checked;
+      updatePrivacyUI();
+    }
+
+    function togglePrivacyMode() {
+      privacyMode = !privacyMode;
+      const cb = document.getElementById('setup-privacy-checkbox');
+      if (cb) cb.checked = privacyMode;
+      updatePrivacyUI();
+    }
+
+    function updatePrivacyUI() {
+      const label = document.getElementById('label-privacy');
+      const icon = document.getElementById('icon-privacy');
+      if (privacyMode) {
+        label.textContent = "Pass Screen: ON";
+        icon.className = "fa-solid fa-shield-halved text-amber-400";
+      } else {
+        label.textContent = "Pass Screen: OFF";
+        icon.className = "fa-solid fa-eye text-slate-400";
+      }
+    }
+
+    // Faithful draw_card(deck, discard_pile) from Part 5
+    function drawCardFromDeck() {
+      if (game.deck.length === 0) {
+        if (game.discardPile.size() <= 1) {
+          return null; // No cards left anywhere
+        }
+        const topCard = game.discardPile.pop();
+        while (game.discardPile.size() > 0) {
+          game.deck.push(game.discardPile.pop());
+        }
+        shuffleArray(game.deck);
+        game.discardPile.push(topCard);
+        setEventBanner("The deck was empty, so the discard pile was shuffled back into it!", "fa-shuffle text-amber-400");
+      }
+      return game.deck.pop();
+    }
+
+    // ===================================================================
+    //  START GAME (Matches play_game() Steps 1 to 6)
+    // ===================================================================
+    function startGame() {
+      const inputs = document.querySelectorAll('.player-name-input');
+      const queue = new CircularQueue();
+
+      inputs.forEach((inp, idx) => {
+        let name = inp.value.trim();
+        if (name === "") {
+          name = `Player ${idx + 1}`;
+        }
+        savedPlayerNames[idx] = name;
+        queue.addPlayer(new Player(name));
+      });
+
+      // Step 2: Create and shuffle the deck
+      const deck = createDeck();
+      shuffleArray(deck);
+
+      // Step 3: Deal 7 cards to every player
+      for (let i = 0; i < 7; i++) {
+        for (const player of queue.players) {
+          player.hand.push(deck.pop());
+        }
+      }
+
+      // Step 4: Create discard pile (Stack) and flip first number card
+      const discardPile = new Stack();
+      let firstCard = deck.pop();
+      const forbiddenStartValues = ["Skip", "Reverse", "Draw Two", "Wild", "Wild Draw Four"];
+      while (forbiddenStartValues.includes(firstCard.value)) {
+        deck.unshift(firstCard); // insert(0, first_card)
+        firstCard = deck.pop();
+      }
+      discardPile.push(firstCard);
+
+      // Initialize Game State
+      game.active = true;
+      game.queue = queue;
+      game.deck = deck;
+      game.discardPile = discardPile;
+      game.activeColor = firstCard.color;
+      game.totalTurns = 1;
+      game.totalCardsPlayed = 0;
+      game.totalCardsDrawn = 0;
+      game.winner = null;
+      game.pendingWildCard = null;
+      game.pendingDrawnCard = null;
+      game.lastEventSummary = `Starting card is ${firstCard.toString()}.`;
+
+      // Switch Views
+      document.getElementById('view-setup').classList.add('hidden');
+      document.getElementById('view-victory').classList.add('hidden');
+      document.getElementById('view-game').classList.remove('hidden');
+      document.getElementById('btn-new-game-header').classList.remove('hidden');
+
+      setEventBanner(`Game started! Top card is ${firstCard.toString()}.`, "fa-flag-checkered text-emerald-400");
+      sfx.playCard();
+
+      beginTurnPresentation();
+    }
+
+    function rematchSamePlayers() {
+      startGame();
+    }
+
+    function confirmResetToSetup() {
+      document.getElementById('modal-confirm-reset').classList.remove('hidden');
+    }
+
+    function closeConfirmReset() {
+      document.getElementById('modal-confirm-reset').classList.add('hidden');
+    }
+
+    function resetToSetup() {
+      closeConfirmReset();
+      game.active = false;
+      game.pendingWildCard = null;
+      game.pendingDrawnCard = null;
+      document.getElementById('modal-pass-device').classList.add('hidden');
+      document.getElementById('wild-color-hud').classList.add('hidden');
+      document.getElementById('modal-draw-play').classList.add('hidden');
+      document.getElementById('view-game').classList.add('hidden');
+      document.getElementById('view-victory').classList.add('hidden');
+      document.getElementById('btn-new-game-header').classList.add('hidden');
+      document.getElementById('view-setup').classList.remove('hidden');
+      setPlayerCount(setupPlayerCount);
+    }
+
+    // ===================================================================
+    //  TURN PRESENTATION & PRIVACY SHIELD
+    // ===================================================================
+    function beginTurnPresentation() {
+      renderAll();
+      const currentPlayer = game.queue.getCurrent();
+
+      if (privacyMode) {
+        document.getElementById('pass-target-name').textContent = currentPlayer.name;
+        document.getElementById('pass-summary-box').textContent = game.lastEventSummary;
+        document.getElementById('modal-pass-device').classList.remove('hidden');
+      } else {
+        document.getElementById('modal-pass-device').classList.add('hidden');
+      }
+    }
+
+    function revealCurrentPlayerTurn() {
+      document.getElementById('modal-pass-device').classList.add('hidden');
+      sfx.drawCard();
+    }
+
+    // ===================================================================
+    //  PLAYER ACTIONS: PLAYING A CARD
+    // ===================================================================
+    function handleCardClick(handIndex) {
+      if (!game.active || game.winner || game.pendingWildCard || game.pendingDrawnCard) return;
+
+      const player = game.queue.getCurrent();
+      const chosen = player.hand[handIndex];
+      const topCard = game.discardPile.peek();
+
+      if (!canPlay(chosen, topCard, game.activeColor)) {
+        setEventBanner(`You can't play ${chosen.toString()} on ${topCard.toString()} (Active color: ${game.activeColor}).`, "fa-ban text-rose-400");
+        return;
+      }
+
+      // Remove card from player's hand and execute play
+      player.hand.splice(handIndex, 1);
+      executeCardPlay(player, chosen);
+    }
+
+    function executeCardPlay(player, card) {
+      game.discardPile.push(card);
+      game.totalCardsPlayed += 1;
+
+      if (card.isWild()) {
+        // Pause to let the player pick a color while keeping their hand clearly visible
+        game.pendingWildCard = card;
+        sfx.special();
+        setEventBanner(`${player.name} played ${card.toString()}! Choose a color above your hand.`, "fa-palette text-amber-400");
+        renderAll();
+        document.getElementById('wild-color-hud').classList.remove('hidden');
+        return;
+      }
+
+      game.activeColor = card.color;
+      finalizeCardEffectsAndAdvance(player, card);
+    }
+
+    function selectWildColor(chosenColor) {
+      if (!game.pendingWildCard) return;
+      const card = game.pendingWildCard;
+      const player = game.queue.getCurrent();
+
+      game.pendingWildCard = null;
+      game.activeColor = chosenColor;
+      document.getElementById('wild-color-hud').classList.add('hidden');
+
+      finalizeCardEffectsAndAdvance(player, card);
+    }
+
+    function finalizeCardEffectsAndAdvance(player, card) {
+      let summaryParts = [`${player.name} played ${card.toString()}`];
+      if (card.isWild()) {
+        summaryParts.push(`(Color set to ${game.activeColor})`);
+      }
+
+      // Special Action Cards (Faithful to Part 8 of uno_game.py)
+      if (card.value === "Skip") {
+        const skipped = game.queue.peekNext();
+        summaryParts.push(`• ${skipped.name} is skipped!`);
+        game.queue.skip();
+        sfx.special();
+      } else if (card.value === "Reverse") {
+        game.queue.reverse();
+        summaryParts.push(`• Direction reversed!`);
+        if (game.queue.size() === 2) {
+          const skipped = game.queue.peekNext();
+          summaryParts.push(`(${skipped.name} skipped in 2-player mode)`);
+          game.queue.skip();
+        }
+        sfx.special();
+      } else if (card.value === "Draw Two") {
+        const victim = game.queue.peekNext();
+        let drawnCount = 0;
+        for (let i = 0; i < 2; i++) {
+          const extra = drawCardFromDeck();
+          if (extra !== null) {
+            victim.hand.push(extra);
+            game.totalCardsDrawn += 1;
+            drawnCount++;
+          }
+        }
+        summaryParts.push(`• ${victim.name} draws ${drawnCount} cards & loses turn!`);
+        game.queue.skip();
+        sfx.special();
+      } else if (card.value === "Wild Draw Four") {
+        const victim = game.queue.peekNext();
+        let drawnCount = 0;
+        for (let i = 0; i < 4; i++) {
+          const extra = drawCardFromDeck();
+          if (extra !== null) {
+            victim.hand.push(extra);
+            game.totalCardsDrawn += 1;
+            drawnCount++;
+          }
+        }
+        summaryParts.push(`• ${victim.name} draws ${drawnCount} cards & loses turn!`);
+        game.queue.skip();
+        sfx.special();
+      } else {
+        sfx.playCard();
+      }
+
+      // UNO Alert check (1 card left)
+      if (player.hand.length === 1) {
+        summaryParts.push(`• UNO! ${player.name} has 1 card left!`);
+        sfx.uno();
+      }
+
+      const fullSummary = summaryParts.join(" ");
+      game.lastEventSummary = fullSummary;
+      setEventBanner(fullSummary, player.hand.length === 1 ? "fa-fire text-amber-400" : "fa-circle-check text-emerald-400");
+
+      // Winner Check (0 cards left)
+      if (player.hand.length === 0) {
+        game.winner = player;
+        showVictoryScreen();
+        return;
+      }
+
+      // Advance Circular Queue to next player
+      game.queue.moveNext();
+      game.totalTurns += 1;
+      beginTurnPresentation();
+    }
+
+    // ===================================================================
+    //  PLAYER ACTIONS: DRAWING A CARD (Choice 0 in uno_game.py)
+    // ===================================================================
+    function handleDrawCardAction() {
+      if (!game.active || game.winner || game.pendingWildCard || game.pendingDrawnCard) return;
+
+      const player = game.queue.getCurrent();
+      const topCard = game.discardPile.peek();
+      const newCard = drawCardFromDeck();
+
+      if (newCard === null) {
+        const msg = `No cards left to draw. ${player.name}'s turn is skipped.`;
+        game.lastEventSummary = msg;
+        setEventBanner(msg, "fa-triangle-exclamation text-amber-400");
+        game.queue.moveNext();
+        game.totalTurns += 1;
+        beginTurnPresentation();
+        return;
+      }
+
+      player.hand.push(newCard);
+      game.totalCardsDrawn += 1;
+      sfx.drawCard();
+      renderAll();
+
+      // If the newly drawn card is playable, offer the immediate play prompt
+      if (canPlay(newCard, topCard, game.activeColor)) {
+        game.pendingDrawnCard = newCard;
+        document.getElementById('drawn-card-label').textContent = `You drew ${newCard.toString()}. Play it now?`;
+        document.getElementById('drawn-card-preview').innerHTML = renderCardHTML(newCard, false);
+        document.getElementById('modal-draw-play').classList.remove('hidden');
+      } else {
+        const msg = `${player.name} drew a card and ended their turn.`;
+        game.lastEventSummary = msg;
+        setEventBanner(msg, "fa-hand-holding text-slate-300");
+        game.queue.moveNext();
+        game.totalTurns += 1;
+        beginTurnPresentation();
+      }
+    }
+
+    function resolveDrawnPlayChoice(shouldPlay) {
+      if (!game.pendingDrawnCard) return;
+      const drawnCard = game.pendingDrawnCard;
+      const player = game.queue.getCurrent();
+
+      game.pendingDrawnCard = null;
+      document.getElementById('modal-draw-play').classList.add('hidden');
+
+      if (shouldPlay) {
+        // Remove the drawn card from the end of hand and play it
+        const idx = player.hand.lastIndexOf(drawnCard);
+        if (idx !== -1) {
+          player.hand.splice(idx, 1);
+        }
+        executeCardPlay(player, drawnCard);
+      } else {
+        const msg = `${player.name} drew a card and kept it.`;
+        game.lastEventSummary = msg;
+        setEventBanner(msg, "fa-hand-holding text-slate-300");
+        game.queue.moveNext();
+        game.totalTurns += 1;
+        beginTurnPresentation();
+      }
+    }
+
+    // ===================================================================
+    //  VICTORY SCREEN
+    // ===================================================================
+    function showVictoryScreen() {
+      sfx.win();
+      renderDSInspector();
+      document.getElementById('view-game').classList.add('hidden');
+      document.getElementById('modal-pass-device').classList.add('hidden');
+      document.getElementById('view-victory').classList.remove('hidden');
+
+      document.getElementById('winner-name-display').textContent = `${game.winner.name} WINS!`;
+      document.getElementById('final-stat-turns').textContent = game.totalTurns;
+      document.getElementById('final-stat-played').textContent = game.totalCardsPlayed;
+      document.getElementById('final-stat-drawn').textContent = game.totalCardsDrawn;
+    }
+
+    // ===================================================================
+    //  UI RENDERING HELPERS
+    // ===================================================================
+    function setEventBanner(message, iconClasses = "fa-circle-info text-amber-400") {
+      document.getElementById('event-message').textContent = message;
+      document.getElementById('event-icon').className = `fa-solid ${iconClasses}`;
+    }
+
+    function renderAll() {
+      if (!game.active) return;
+
+      const currentPlayer = game.queue.getCurrent();
+      const nextPlayer = game.queue.peekNext();
+      const topCard = game.discardPile.peek();
+
+      // 1. Direction & Turn Badges
+      const dirIcon = document.getElementById('direction-icon');
+      const dirText = document.getElementById('direction-text');
+      if (game.queue.direction === 1) {
+        dirIcon.className = "fa-solid fa-rotate-right";
+        dirText.textContent = "Clockwise (+1)";
+      } else {
+        dirIcon.className = "fa-solid fa-rotate-left";
+        dirText.textContent = "Counter-Clockwise (-1)";
+      }
+      document.getElementById('stat-turn-badge').textContent = game.totalTurns;
+      document.getElementById('next-player-badge').textContent = nextPlayer.name;
+
+      // 2. Opponents Strip (in Circular Queue order starting after current player)
+      const oppContainer = document.getElementById('opponents-container');
+      oppContainer.innerHTML = '';
+      const totalPlayers = game.queue.size();
+
+      for (let step = 1; step < totalPlayers; step++) {
+        const idx = ((game.queue.current + step * game.queue.direction) % totalPlayers + totalPlayers) % totalPlayers;
+        const opp = game.queue.players[idx];
+        const isNext = (opp === nextPlayer);
+        const isUno = (opp.hand.length === 1);
+
+        const pill = document.createElement('div');
+        pill.className = `flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl border shrink-0 transition ${
+          isNext
+            ? 'bg-slate-800/95 border-amber-400/60 shadow-md'
+            : 'bg-slate-950/60 border-slate-800'
+        }`;
+
+        pill.innerHTML = `
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg ${isNext ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'} font-uno text-xs font-bold flex items-center justify-center">
+              ${escapeHtml(opp.name.charAt(0).toUpperCase())}
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-semibold text-white">${escapeHtml(opp.name)}</span>
+                ${isNext ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-400/20 text-amber-300 font-semibold">NEXT</span>' : ''}
+              </div>
+              <span class="text-[11px] text-slate-400">${opp.hand.length} ${opp.hand.length === 1 ? 'card' : 'cards'}</span>
+            </div>
+          </div>
+          ${isUno ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white font-uno text-[10px] font-bold animate-uno-badge">UNO!</span>' : ''}
+        `;
+        oppContainer.appendChild(pill);
+      }
+
+      // 3. Center Piles & Active Color Orb
+      document.getElementById('deck-count-badge').textContent = game.deck.length;
+      document.getElementById('discard-count-badge').textContent = game.discardPile.size();
+      document.getElementById('discard-top-slot').innerHTML = renderCardHTML(topCard, false);
+
+      const orb = document.getElementById('active-color-orb');
+      const colorMap = {
+        Red: 'bg-rose-600 shadow-rose-600/40',
+        Yellow: 'bg-amber-400 shadow-amber-400/40',
+        Green: 'bg-emerald-600 shadow-emerald-600/40',
+        Blue: 'bg-blue-600 shadow-blue-600/40'
+      };
+      orb.className = `w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 border-white/85 shadow-2xl flex flex-col items-center justify-center transition-all duration-300 ${colorMap[game.activeColor] || 'bg-slate-700'}`;
+      const orbLabel = document.getElementById('active-color-label');
+      orbLabel.textContent = game.activeColor;
+      orbLabel.className = `font-uno text-sm sm:text-base font-bold ${game.activeColor === 'Yellow' ? 'text-slate-950' : 'text-white drop-shadow'}`;
+
+      // 4. Current Player Hand
+      document.getElementById('current-player-name').textContent = `${currentPlayer.name}'s Turn`;
+      document.getElementById('hand-count-pill').textContent = `${currentPlayer.hand.length} ${currentPlayer.hand.length === 1 ? 'Card' : 'Cards'}`;
+
+      const unoTag = document.getElementById('current-player-uno-tag');
+      if (currentPlayer.hand.length === 1) {
+        unoTag.classList.remove('hidden');
+      } else {
+        unoTag.classList.add('hidden');
+      }
+
+      const handContainer = document.getElementById('player-hand-container');
+      handContainer.innerHTML = '';
+
+      const isAwaitingWildColor = Boolean(game.pendingWildCard);
+      const drawSecondaryBtn = document.getElementById('btn-draw-secondary');
+      const drawPileBtn = document.getElementById('btn-draw-pile');
+
+      if (isAwaitingWildColor) {
+        handContainer.classList.add('pointer-events-none');
+        drawSecondaryBtn.disabled = true;
+        drawSecondaryBtn.classList.add('opacity-40', 'cursor-not-allowed');
+        drawPileBtn.disabled = true;
+        drawPileBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        handContainer.classList.remove('pointer-events-none');
+        drawSecondaryBtn.disabled = false;
+        drawSecondaryBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+        drawPileBtn.disabled = false;
+        drawPileBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+
+      let playableCount = 0;
+      currentPlayer.hand.forEach((card, index) => {
+        const playable = canPlay(card, topCard, game.activeColor);
+        if (playable) playableCount++;
+        const cardWrapper = document.createElement('div');
+        // Keep all cards 100% legible while selecting a Wild color so the player can inspect their colors clearly
+        const renderPlayableState = isAwaitingWildColor ? true : playable;
+        cardWrapper.innerHTML = renderCardHTML(card, !isAwaitingWildColor, renderPlayableState, index);
+        handContainer.appendChild(cardWrapper.firstElementChild);
+      });
+
+      const helperText = document.getElementById('hand-helper-text');
+      if (isAwaitingWildColor) {
+        helperText.textContent = `Hand locked while choosing a Wild color — review your cards below.`;
+      } else if (playableCount > 0) {
+        helperText.textContent = `You have ${playableCount} playable ${playableCount === 1 ? 'card' : 'cards'} highlighted in gold.`;
+      } else {
+        helperText.textContent = `No playable cards in hand — click "Draw Card" to draw from the deck.`;
+      }
+
+      // 5. Update Live Data Structures Drawer
+      renderDSInspector();
+    }
+
+    // Generates tactile UNO card HTML for any Card instance
+    function renderCardHTML(card, isInteractive = false, isPlayable = false, handIndex = -1) {
+      const colorClass = `card-${card.color}`;
+      const interactiveClasses = isInteractive
+        ? `hand-card ${isPlayable ? 'playable' : 'unplayable'}`
+        : '';
+      const clickAttr = isInteractive ? `onclick="handleCardClick(${handIndex})"` : '';
+
+      const { cornerText, centerHTML } = getCardSymbolMarkup(card);
+
+      return `
+        <div class="uno-card ${colorClass} ${interactiveClasses}" ${clickAttr} title="${escapeHtml(card.toString())}">
+          <div class="uno-card-inner">
+            <span class="uno-corner-tl">${cornerText}</span>
+            <div class="uno-card-oval"></div>
+            <div class="uno-card-center">
+              ${centerHTML}
+            </div>
+            <span class="uno-corner-br">${cornerText}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function getCardSymbolMarkup(card) {
+      switch (card.value) {
+        case "Skip":
+          return {
+            cornerText: '<i class="fa-solid fa-ban text-xs"></i>',
+            centerHTML: '<i class="fa-solid fa-ban text-3xl sm:text-4xl"></i>'
+          };
+        case "Reverse":
+          return {
+            cornerText: '<i class="fa-solid fa-repeat text-xs"></i>',
+            centerHTML: '<i class="fa-solid fa-repeat text-3xl sm:text-4xl"></i>'
+          };
+        case "Draw Two":
+          return {
+            cornerText: '+2',
+            centerHTML: '<span class="text-3xl sm:text-4xl tracking-tighter">+2</span>'
+          };
+        case "Wild":
+          return {
+            cornerText: 'W',
+            centerHTML: `
+              <div class="wild-quadrants">
+                <div class="bg-rose-500"></div>
+                <div class="bg-blue-500"></div>
+                <div class="bg-amber-400"></div>
+                <div class="bg-emerald-500"></div>
+              </div>
+            `
+          };
+        case "Wild Draw Four":
+          return {
+            cornerText: '+4',
+            centerHTML: `
+              <div class="relative flex items-center justify-center">
+                <div class="wild-quadrants opacity-90">
+                  <div class="bg-rose-500"></div>
+                  <div class="bg-blue-500"></div>
+                  <div class="bg-amber-400"></div>
+                  <div class="bg-emerald-500"></div>
+                </div>
+                <span class="absolute text-2xl sm:text-3xl font-extrabold text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">+4</span>
+              </div>
+            `
+          };
+        default:
+          return {
+            cornerText: escapeHtml(card.value),
+            centerHTML: `<span class="text-4xl sm:text-5xl">${escapeHtml(card.value)}</span>`
+          };
+      }
+    }
+
+    // ===================================================================
+    //  DATA STRUCTURES & COMPLEXITY INSPECTOR RENDERER
+    // ===================================================================
+    function toggleDSDrawer() {
+      const drawer = document.getElementById('ds-drawer');
+      drawer.classList.toggle('translate-x-full');
+      renderDSInspector();
+    }
+
+    function renderDSInspector() {
+      if (!game.active || !game.queue) return;
+
+      // 1. CircularQueue
+      const qContainer = document.getElementById('ds-queue-visual');
+      const nextP = game.queue.peekNext();
+      let qHtml = `
+        <div class="flex items-center justify-between text-[11px] text-slate-400 mb-2 pb-1.5 border-b border-slate-800 font-mono-code">
+          <span>current = ${game.queue.current}</span>
+          <span>direction = ${game.queue.direction === 1 ? '+1 (CW)' : '-1 (CCW)'}</span>
+        </div>
+      `;
+
+      game.queue.players.forEach((p, idx) => {
+        const isCurr = idx === game.queue.current;
+        const isNxt = p === nextP;
+        qHtml += `
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg font-mono-code ${
+            isCurr ? 'bg-indigo-600/30 border border-indigo-400/50 text-white' : 'bg-slate-950/70 text-slate-400'
+          }">
+            <span>[${idx}] ${escapeHtml(p.name)} (${p.hand.length})</span>
+            <span class="text-[10px] font-bold">
+              ${isCurr ? '<span class="text-amber-300">CURRENT</span>' : isNxt ? '<span class="text-indigo-300">PEEK_NEXT</span>' : ''}
+            </span>
+          </div>
+        `;
+      });
+      qContainer.innerHTML = qHtml;
+
+      // 2. Discard Stack (Top 6 cards LIFO)
+      const sContainer = document.getElementById('ds-stack-visual');
+      const items = game.discardPile.items;
+      let sHtml = `<p class="text-[11px] text-slate-400 font-mono-code mb-1.5">size() = ${items.length} • active_color = "${game.activeColor}"</p>`;
+      const startIdx = Math.max(0, items.length - 6);
+      for (let i = items.length - 1; i >= startIdx; i--) {
+        const isTop = i === items.length - 1;
+        sHtml += `
+          <div class="flex items-center justify-between px-2.5 py-1 rounded-lg font-mono-code ${
+            isTop ? 'bg-amber-500/20 border border-amber-400/40 text-amber-200' : 'bg-slate-950/60 text-slate-400'
+          }">
+            <span>${escapeHtml(items[i].toString())}</span>
+            <span class="text-[10px]">${isTop ? 'TOP (peek)' : `index ${i}`}</span>
+          </div>
+        `;
+      }
+      sContainer.innerHTML = sHtml;
+
+      // 3. Deck Array
+      const dContainer = document.getElementById('ds-deck-visual');
+      dContainer.innerHTML = `
+        <div class="flex items-center justify-between bg-slate-950/70 px-3 py-2 rounded-xl border border-slate-800">
+          <span>Remaining cards in deck[]:</span>
+          <span class="text-emerald-400 font-bold text-sm">${game.deck.length}</span>
+        </div>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
